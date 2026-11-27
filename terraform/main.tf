@@ -21,7 +21,7 @@ provider "aws" {
       Project     = "CraveDash-Mobility-Services"
       Course      = "24SDCS03A-SOA-Microservices"
       Team        = "PS34-S-03-02"
-      TeamLead    = "Om Prakhar (2400032679)"
+      TeamLead    = "Om Prakhar - 2400032679"
       Environment = var.environment
     }
   }
@@ -136,7 +136,7 @@ resource "aws_security_group" "ecs_tasks" {
   ingress {
     description = "Inter-service private communication"
     from_port   = 0
-    to_port     = 65535
+    to_port     = 0
     protocol    = "-1"
     self        = true
   }
@@ -186,7 +186,7 @@ resource "aws_db_instance" "postgres" {
   allocated_storage      = 20
   max_allocated_storage  = 100
   engine                 = "postgres"
-  engine_version         = "16.3"
+  engine_version         = "16"
   instance_class         = "db.t4g.micro"
   db_name                = var.db_name
   username               = var.db_username

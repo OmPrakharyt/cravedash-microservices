@@ -1,0 +1,9 @@
+target/
+**/target/
+.terraform/
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.exe
+*.jar
+.DS_Store
