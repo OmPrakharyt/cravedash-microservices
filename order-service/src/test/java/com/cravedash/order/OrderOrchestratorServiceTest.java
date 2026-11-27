@@ -126,4 +126,62 @@ class OrderOrchestratorServiceTest {
         assertTrue(tracking.getSteps().get(1).isCurrent());   // PREPARING current
         assertFalse(tracking.getSteps().get(2).isCompleted()); // OUT_FOR_DELIVERY not completed
     }
+
+    @Test
+    void testCreateOrderWithPromoCodeAndCashback() {
+        CreateOrderRequest request = new CreateOrderRequest(
+                1L, 10L, "Om Prakhar", "om@cravedash.com", "742 Evergreen Blvd", "CARD",
+                List.of(new CreateOrderRequest.OrderItemDto(101L, 2))
+        );
+        request.setPromoCode("CRAVE50");
+
+        ValidateItemsResponse valResp = new ValidateItemsResponse(
+                true, "Gourmet Smash & Grills", new BigDecimal("20.00"),
+                List.of(new ValidateItemsResponse.ValidatedItemInfo(101L, "Truffle Smash Burger", new BigDecimal("10.00"), 2, new BigDecimal("20.00"))),
+                List.of()
+        );
+        when(restaurantClient.validateOrderItems(any(ValidateItemsRequest.class))).thenReturn(valResp);
+
+        when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> {
+            Order o = invocation.getArgument(0);
+            if (o.getId() == null) o.setId(501L);
+            return o;
+        });
+
+        PaymentProcessResponse payResp = new PaymentProcessResponse(
+                true, "TXN-999888", 501L, new BigDecimal("10.00"), "SUCCESS", "Authorized", LocalDateTime.now()
+        );
+        when(paymentClient.processPayment(any(PaymentProcessRequest.class))).thenReturn(payResp);
+
+        OrderResponse response = orderOrchestratorService.createOrder(request);
+
+        assertNotNull(response);
+        assertEquals("CRAVE50", response.getPromoCode());
+        assertEquals(0, new BigDecimal("10.00").compareTo(response.getDiscountAmount()));
+        assertEquals(0, new BigDecimal("10.00").compareTo(response.getTotalAmount()));
+        assertEquals(0, new BigDecimal("0.50").compareTo(response.getCashbackEarned()));
+        assertEquals(OrderStatus.CONFIRMED, response.getStatus());
+    }
+
+    @Test
+    void testGetDroneTelemetry() {
+        Order order = new Order();
+        order.setId(200L);
+        order.setOrderNumber("CRV-DRONE-1");
+        order.setRestaurantName("Tokyo Ramen");
+        order.setStatus(OrderStatus.OUT_FOR_DELIVERY);
+
+        when(orderRepository.findById(200L)).thenReturn(Optional.of(order));
+
+        DroneTelemetryResponse telemetry = orderOrchestratorService.getDroneTelemetry(200L);
+
+        assertNotNull(telemetry);
+        assertEquals("DRV-AERO-07", telemetry.getDroneId());
+        assertEquals(OrderStatus.OUT_FOR_DELIVERY, telemetry.getOrderStatus());
+        assertEquals(68.0, telemetry.getAltitudeMeters());
+        assertEquals(44.2, telemetry.getFlightSpeedKmh());
+        assertEquals(86, telemetry.getBatteryPercentage());
+        assertEquals(4, telemetry.getFlightWaypoints().size());
+        assertTrue(telemetry.getFlightWaypoints().get(0).isReached());
+    }
 }

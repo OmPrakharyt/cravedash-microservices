@@ -20,10 +20,37 @@ public class OrderResponse {
     private String deliveryAddress;
     private String paymentTransactionRef;
     private String failureReason;
+    private BigDecimal discountAmount = BigDecimal.ZERO;
+    private String promoCode;
+    private BigDecimal cashbackEarned = BigDecimal.ZERO;
     private List<OrderItemDetail> items = new ArrayList<>();
     private LocalDateTime createdAt;
 
     public OrderResponse() {}
+
+    public BigDecimal getDiscountAmount() {
+        return discountAmount != null ? discountAmount : BigDecimal.ZERO;
+    }
+
+    public void setDiscountAmount(BigDecimal discountAmount) {
+        this.discountAmount = discountAmount;
+    }
+
+    public String getPromoCode() {
+        return promoCode;
+    }
+
+    public void setPromoCode(String promoCode) {
+        this.promoCode = promoCode;
+    }
+
+    public BigDecimal getCashbackEarned() {
+        return cashbackEarned != null ? cashbackEarned : BigDecimal.ZERO;
+    }
+
+    public void setCashbackEarned(BigDecimal cashbackEarned) {
+        this.cashbackEarned = cashbackEarned;
+    }
 
     public Long getId() {
         return id;

@@ -1,0 +1,745 @@
+﻿### ==========================================================================
+###  CraveDash Mobility Services — REST Client Test Suite
+###  Course  : 24SDCS03A – SOA Programming and Microservices
+###  Project : PS034 | Team: PS34-S-03-02
+###  Members : Om Prakhar (2400032679) | Mradul Dixit (2400032680) | Abhinav Singh (2400032681)
+###
+###  HOW TO USE:
+###    1. Install "REST Client" extension in VS Code (humao.rest-client)
+###    2. Make sure all services are running: .\run-all.ps1
+###    3. Run Step 0 health checks first
+###    4. Run Step 1 Register → copy token from response
+###    5. Paste token in @token variable below
+###    6. Run all other steps in order
+### ==========================================================================
+
+@baseUrl    = http://localhost:8080
+@authUrl    = http://localhost:8084
+@restUrl    = http://localhost:8081
+@orderUrl   = http://localhost:8082
+@payUrl     = http://localhost:8083
+@eurekaUrl  = http://localhost:8761
+
+### PASTE YOUR JWT TOKEN HERE AFTER STEP 1 LOGIN:
+@token = PASTE_YOUR_TOKEN_HERE
+
+### Auto-filled after running tests:
+@userId     = 1
+@orderId    = 1
+@restaurantId = 1
+@menuItemId = 1
+@payRef     = MY-REF-001
+
+
+### ==========================================================================
+### STEP 0 — HEALTH CHECKS (No token needed — verify all services are UP)
+### ==========================================================================
+
+### [0.1] Eureka Dashboard (open in browser: http://localhost:8761)
+GET {{eurekaUrl}}/actuator/health
+
+###
+
+### [0.2] API Gateway Health
+GET {{baseUrl}}/actuator/health
+
+###
+
+### [0.3] Auth Service Health (via Gateway)
+GET {{baseUrl}}/api/v1/auth/health
+
+###
+
+### [0.4] Restaurant Service Health (via Gateway)
+GET {{baseUrl}}/api/v1/restaurants/health
+
+###
+
+### [0.5] Order Service Health (via Gateway)
+GET {{baseUrl}}/api/v1/orders/health
+
+###
+
+### [0.6] Payment Service Health (via Gateway)
+GET {{baseUrl}}/api/v1/payments/health
+
+###
+
+### [0.7] Auth Service Health (DIRECT — bypasses Gateway)
+GET {{authUrl}}/actuator/health
+
+###
+
+### [0.8] Restaurant Service Health (DIRECT)
+GET {{restUrl}}/actuator/health
+
+###
+
+### [0.9] Order Service Health (DIRECT)
+GET {{orderUrl}}/actuator/health
+
+###
+
+### [0.10] Payment Service Health (DIRECT)
+GET {{payUrl}}/actuator/health
+
+
+### ==========================================================================
+### STEP 1 — AUTHENTICATION
+### ==========================================================================
+
+### [1.1] Register Consumer User  (COPY token from response → paste in @token above)
+# @name register
+POST {{baseUrl}}/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "email": "om@example.com",
+  "password": "secret123",
+  "fullName": "Om Prakhar",
+  "phoneNumber": "9876543210",
+  "role": "CONSUMER"
+}
+
+###
+
+### [1.2] Register Restaurant Owner
+POST {{baseUrl}}/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "email": "owner@cravedash.com",
+  "password": "owner123",
+  "fullName": "Restaurant Owner",
+  "phoneNumber": "9123456789",
+  "role": "RESTAURANT_OWNER"
+}
+
+###
+
+### [1.3] Register Admin User
+POST {{baseUrl}}/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "email": "admin@cravedash.com",
+  "password": "admin123",
+  "fullName": "CraveDash Admin",
+  "phoneNumber": "9000000001",
+  "role": "ADMIN"
+}
+
+###
+
+### [1.4] Login  (COPY token from response → paste in @token above)
+# @name login
+POST {{baseUrl}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "om@example.com",
+  "password": "secret123"
+}
+
+###
+
+### [1.5] Validate Token
+POST {{baseUrl}}/api/v1/auth/validate
+Content-Type: application/json
+
+{
+  "token": "{{token}}"
+}
+
+###
+
+### [1.6] Get User Profile
+GET {{baseUrl}}/api/v1/auth/profile?email=om@example.com
+Authorization: Bearer {{token}}
+
+###
+
+### [1.7] List All Users
+GET {{baseUrl}}/api/v1/auth/users
+Authorization: Bearer {{token}}
+
+
+### ==========================================================================
+### STEP 2 — JWT SECURITY TESTS
+### ==========================================================================
+
+### [2.1] SECURITY: Missing JWT → must get 401
+GET {{baseUrl}}/api/v1/orders
+
+###
+
+### [2.2] SECURITY: Invalid/Fake JWT → must get 401
+GET {{baseUrl}}/api/v1/orders
+Authorization: Bearer invalid.token.xyz.abc
+
+###
+
+### [2.3] SECURITY: Public route — No token needed → must get 200
+GET {{baseUrl}}/api/v1/restaurants
+
+###
+
+### [2.4] SECURITY: Valid JWT → must get 200
+GET {{baseUrl}}/api/v1/orders
+Authorization: Bearer {{token}}
+
+
+### ==========================================================================
+### STEP 3 — RESTAURANT SERVICE
+### ==========================================================================
+
+### [3.1] Get All Restaurants (Public — no token)
+GET {{baseUrl}}/api/v1/restaurants
+
+###
+
+### [3.2] Get All Restaurants filtered by cuisine
+GET {{baseUrl}}/api/v1/restaurants?cuisine=Indian
+
+###
+
+### [3.3] Get Restaurant by ID
+GET {{baseUrl}}/api/v1/restaurants/{{restaurantId}}
+
+###
+
+### [3.4] Get Restaurant Menu (Public)
+GET {{baseUrl}}/api/v1/restaurants/{{restaurantId}}/menu
+
+###
+
+### [3.5] Get Restaurant Menu — only available items
+GET {{baseUrl}}/api/v1/restaurants/{{restaurantId}}/menu?onlyAvailable=true
+
+###
+
+### [3.6] Add Menu Item (JWT required)
+POST {{baseUrl}}/api/v1/restaurants/{{restaurantId}}/items
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "restaurantId": 1,
+  "name": "Paneer Butter Masala",
+  "description": "Rich creamy curry with cottage cheese cubes",
+  "price": 250.00,
+  "category": "Main Course",
+  "isAvailable": true,
+  "preparationTimeMinutes": 15
+}
+
+###
+
+### [3.7] Add Another Menu Item
+POST {{baseUrl}}/api/v1/restaurants/{{restaurantId}}/items
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "restaurantId": 1,
+  "name": "Masala Dosa",
+  "description": "Crispy South Indian dosa with spiced potato filling",
+  "price": 120.00,
+  "category": "South Indian",
+  "isAvailable": true,
+  "preparationTimeMinutes": 10
+}
+
+###
+
+### [3.8] Toggle Item Availability — Mark UNAVAILABLE (for stock test)
+PUT {{baseUrl}}/api/v1/restaurants/{{restaurantId}}/items/{{menuItemId}}/availability
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "available": false
+}
+
+###
+
+### [3.9] Toggle Item Availability — Mark AVAILABLE (restore)
+PUT {{baseUrl}}/api/v1/restaurants/{{restaurantId}}/items/{{menuItemId}}/availability
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "available": true
+}
+
+###
+
+### [3.10] ERROR TEST: Toggle without 'available' field → must get 400
+PUT {{baseUrl}}/api/v1/restaurants/{{restaurantId}}/items/{{menuItemId}}/availability
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "isAvailable": true
+}
+
+###
+
+### [3.11] Feign Internal — Validate Items (used internally by Order Service)
+POST {{baseUrl}}/api/v1/restaurants/validate-items
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "restaurantId": 1,
+  "items": [
+    { "menuItemId": 1, "quantity": 2 }
+  ]
+}
+
+###
+
+### [3.12] ERROR TEST: Restaurant not found → 404
+GET {{baseUrl}}/api/v1/restaurants/99999
+
+
+### ==========================================================================
+### STEP 4 — ORDER SERVICE (Feign Saga Flow)
+###
+###   Order Service → (Feign) → Restaurant Service (validate items + prices)
+###                → (Feign) → Payment Service (process payment)
+###                → Save CONFIRMED order to PostgreSQL
+### ==========================================================================
+
+### [4.1] Place Order — UPI payment (FULL SAGA TEST)
+POST {{baseUrl}}/api/v1/orders
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "restaurantId": 1,
+  "userId": 1,
+  "customerName": "Om Prakhar",
+  "customerEmail": "om@example.com",
+  "deliveryAddress": "B-204, Ashoka Apartments, Sector 18, Delhi",
+  "paymentMethod": "UPI",
+  "items": [
+    { "menuItemId": 1, "quantity": 2 }
+  ]
+}
+
+###
+
+### [4.2] Place Order — CARD payment
+POST {{baseUrl}}/api/v1/orders
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "restaurantId": 1,
+  "userId": 1,
+  "customerName": "Om Prakhar",
+  "customerEmail": "om@example.com",
+  "deliveryAddress": "C-101, Laxmi Nagar, Delhi",
+  "paymentMethod": "CARD",
+  "items": [
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 2, "quantity": 3 }
+  ]
+}
+
+###
+
+### [4.3] Get All Orders
+GET {{baseUrl}}/api/v1/orders
+Authorization: Bearer {{token}}
+
+###
+
+### [4.4] Get Order by ID
+GET {{baseUrl}}/api/v1/orders/{{orderId}}
+Authorization: Bearer {{token}}
+
+###
+
+### [4.5] Get Order Tracking
+GET {{baseUrl}}/api/v1/orders/{{orderId}}/tracking
+Authorization: Bearer {{token}}
+
+###
+
+### [4.6] Get Orders by User ID
+GET {{baseUrl}}/api/v1/orders/user/{{userId}}
+Authorization: Bearer {{token}}
+
+###
+
+### [4.7] Get Orders by Restaurant ID
+GET {{baseUrl}}/api/v1/orders/restaurant/{{restaurantId}}
+Authorization: Bearer {{token}}
+
+###
+
+### [4.8] Update Order Status → PREPARING
+PUT {{baseUrl}}/api/v1/orders/{{orderId}}/status
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "status": "PREPARING"
+}
+
+###
+
+### [4.9] Update Order Status → OUT_FOR_DELIVERY
+PUT {{baseUrl}}/api/v1/orders/{{orderId}}/status
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "status": "OUT_FOR_DELIVERY"
+}
+
+###
+
+### [4.10] Update Order Status → DELIVERED
+PUT {{baseUrl}}/api/v1/orders/{{orderId}}/status
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "status": "DELIVERED"
+}
+
+###
+
+### [4.11] ERROR TEST: Invalid status value → 400 Bad Request
+PUT {{baseUrl}}/api/v1/orders/{{orderId}}/status
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "status": "FLYING"
+}
+
+###
+
+### [4.12] ERROR TEST: Order item out of stock
+###        First run [3.8] to mark item unavailable, then run this → 400
+POST {{baseUrl}}/api/v1/orders
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "restaurantId": 1,
+  "userId": 1,
+  "customerName": "Om Prakhar",
+  "customerEmail": "om@example.com",
+  "deliveryAddress": "Test Address",
+  "paymentMethod": "UPI",
+  "items": [
+    { "menuItemId": 1, "quantity": 1 }
+  ]
+}
+
+###
+
+### [4.13] ERROR TEST: Order not found → 404
+GET {{baseUrl}}/api/v1/orders/99999
+Authorization: Bearer {{token}}
+
+
+### ==========================================================================
+### STEP 5 — PAYMENT SERVICE
+### ==========================================================================
+
+### [5.1] Process Standalone Payment
+POST {{baseUrl}}/api/v1/payments/process
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "orderId": 1,
+  "userId": 1,
+  "amount": 500.00,
+  "paymentMethod": "UPI",
+  "paymentReferenceId": "{{payRef}}"
+}
+
+###
+
+### [5.2] IDEMPOTENCY TEST: Same paymentReferenceId → must return cached response (no double charge)
+POST {{baseUrl}}/api/v1/payments/process
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "orderId": 1,
+  "userId": 1,
+  "amount": 500.00,
+  "paymentMethod": "UPI",
+  "paymentReferenceId": "{{payRef}}"
+}
+
+###
+
+### [5.3] Process CARD Payment
+POST {{baseUrl}}/api/v1/payments/process
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "orderId": 2,
+  "userId": 1,
+  "amount": 1200.00,
+  "paymentMethod": "CARD",
+  "paymentReferenceId": "MY-REF-CARD-002"
+}
+
+###
+
+### [5.4] Get Payments by Order ID
+GET {{baseUrl}}/api/v1/payments/order/{{orderId}}
+Authorization: Bearer {{token}}
+
+###
+
+### [5.5] Get Payment by Transaction Reference
+GET {{baseUrl}}/api/v1/payments/transaction/TXN-CRV-40412B59
+Authorization: Bearer {{token}}
+
+###
+
+### [5.6] ERROR TEST: Invalid transaction reference → 404
+GET {{baseUrl}}/api/v1/payments/transaction/INVALID-REF-DOES-NOT-EXIST
+Authorization: Bearer {{token}}
+
+
+### ==========================================================================
+### STEP 6 — FULL END-TO-END DEMO SEQUENCE
+###   (Run each in order to show professor the complete distributed flow)
+### ==========================================================================
+
+### [E2E-1] Register fresh user
+POST {{baseUrl}}/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "email": "demo@cravedash.com",
+  "password": "demo123",
+  "fullName": "Demo User",
+  "phoneNumber": "9999999999",
+  "role": "CONSUMER"
+}
+
+###
+
+### [E2E-2] Login and get token (copy from response → @token above)
+POST {{baseUrl}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "demo@cravedash.com",
+  "password": "demo123"
+}
+
+###
+
+### [E2E-3] Browse public restaurant catalog (no token)
+GET {{baseUrl}}/api/v1/restaurants
+
+###
+
+### [E2E-4] Add a menu item to restaurant (with token)
+POST {{baseUrl}}/api/v1/restaurants/1/items
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "restaurantId": 1,
+  "name": "E2E Test Burger",
+  "description": "Created during end-to-end demo test",
+  "price": 199.00,
+  "category": "Burgers",
+  "isAvailable": true,
+  "preparationTimeMinutes": 12
+}
+
+###
+
+### [E2E-5] Place full order — triggers Feign saga
+POST {{baseUrl}}/api/v1/orders
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "restaurantId": 1,
+  "userId": 1,
+  "customerName": "Demo User",
+  "customerEmail": "demo@cravedash.com",
+  "deliveryAddress": "E2E Test Lane, Demo City",
+  "paymentMethod": "UPI",
+  "items": [
+    { "menuItemId": 1, "quantity": 2 }
+  ]
+}
+
+###
+
+### [E2E-6] Verify order persisted in DB
+GET {{baseUrl}}/api/v1/orders/1
+Authorization: Bearer {{token}}
+
+###
+
+### [E2E-7] Verify payment persisted in DB
+GET {{baseUrl}}/api/v1/payments/order/1
+Authorization: Bearer {{token}}
+
+###
+
+### [E2E-8] Advance order through lifecycle
+PUT {{baseUrl}}/api/v1/orders/1/status
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "status": "PREPARING"
+}
+
+###
+
+### [E2E-9] Mark order delivered
+PUT {{baseUrl}}/api/v1/orders/1/status
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "status": "DELIVERED"
+}
+
+###
+
+### [E2E-10] FINAL: Show Eureka has all services registered
+GET {{eurekaUrl}}/eureka/apps
+Accept: application/json
+
+
+### ==========================================================================
+### STEP 7 — NEGATIVE / ERROR CASES (for robust demo)
+### ==========================================================================
+
+### [ERR-1] Duplicate registration → 400
+POST {{baseUrl}}/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "email": "om@example.com",
+  "password": "any",
+  "fullName": "Duplicate",
+  "phoneNumber": "0000000000",
+  "role": "CONSUMER"
+}
+
+###
+
+### [ERR-2] Wrong password → 401
+POST {{baseUrl}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "om@example.com",
+  "password": "wrongpassword"
+}
+
+###
+
+### [ERR-3] Profile for non-existent user → 404
+GET {{baseUrl}}/api/v1/auth/profile?email=nobody@nowhere.com
+Authorization: Bearer {{token}}
+
+###
+
+### [ERR-4] Non-existent restaurant → 404
+GET {{baseUrl}}/api/v1/restaurants/99999
+
+###
+
+### [ERR-5] Non-existent order → 404
+GET {{baseUrl}}/api/v1/orders/99999
+Authorization: Bearer {{token}}
+
+###
+
+### [ERR-6] Non-existent payment transaction → 404
+GET {{baseUrl}}/api/v1/payments/transaction/FAKE-TXN-000
+Authorization: Bearer {{token}}
+
+###
+
+### [ERR-7] Invalid order status → 400
+PUT {{baseUrl}}/api/v1/orders/1/status
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "status": "FLYING"
+}
+
+###
+
+### [ERR-8] Missing 'available' field → 400
+PUT {{baseUrl}}/api/v1/restaurants/1/items/1/availability
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "isAvailable": true
+}
+
+###
+
+### [ERR-9] Expired / invalid token on secured route → 401
+GET {{baseUrl}}/api/v1/orders
+Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.FAKE.SIGNATURE
+
+###
+
+### [ERR-10] No token on secured route → 401
+GET {{baseUrl}}/api/v1/orders
+
+
+### ==========================================================================
+### STEP 8 — DIRECT SERVICE CALLS (bypassing Gateway — for verification)
+### ==========================================================================
+
+### [DIR-1] Auth Service direct health
+GET {{authUrl}}/actuator/health
+
+###
+
+### [DIR-2] Restaurant Service direct — Get restaurants
+GET {{restUrl}}/api/v1/restaurants
+
+###
+
+### [DIR-3] Order Service direct — Get orders
+GET {{orderUrl}}/api/v1/orders
+Authorization: Bearer {{token}}
+
+###
+
+### [DIR-4] Payment Service direct — Get payments
+GET {{payUrl}}/api/v1/payments/order/1
+Authorization: Bearer {{token}}
+
+###
+
+### [DIR-5] Eureka — List all registered apps (JSON)
+GET {{eurekaUrl}}/eureka/apps
+Accept: application/json
+
+
+### ==========================================================================
+### END OF TEST SUITE
+### ==========================================================================

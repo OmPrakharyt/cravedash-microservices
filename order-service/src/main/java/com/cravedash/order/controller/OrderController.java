@@ -56,6 +56,16 @@ public class OrderController {
         }
     }
 
+    @GetMapping("/{orderId}/drone-telemetry")
+    public ResponseEntity<?> getDroneTelemetry(@PathVariable Long orderId) {
+        try {
+            com.cravedash.order.dto.DroneTelemetryResponse telemetry = orderOrchestratorService.getDroneTelemetry(orderId);
+            return ResponseEntity.ok(telemetry);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
     @PutMapping("/{orderId}/status")
     public ResponseEntity<?> updateOrderStatus(@PathVariable Long orderId, @RequestBody Map<String, String> payload) {
         String statusStr = payload.get("status");

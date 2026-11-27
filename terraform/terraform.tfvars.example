@@ -1,0 +1,8 @@
+# Example Terraform Variables File
+aws_region   = "us-east-1"
+environment  = "production"
+project_name = "cravedash"
+vpc_cidr     = "10.0.0.0/16"
+db_name      = "cravedash"
+db_username  = "cravedash_admin"
+db_password  = "CraveDashSec2026!Prod"

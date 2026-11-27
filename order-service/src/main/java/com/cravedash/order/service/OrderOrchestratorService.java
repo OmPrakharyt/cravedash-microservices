@@ -10,6 +10,7 @@ import com.cravedash.order.repository.OrderRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -61,6 +62,34 @@ public class OrderOrchestratorService {
         // 2. Initialize Order in PENDING state
         String orderNumber = "CRV-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
 
+        // Calculate Smart Promo Discount & Loyalty Cashback
+        BigDecimal calculatedTotal = validateResp.getCalculatedTotal();
+        BigDecimal discount = BigDecimal.ZERO;
+        String promo = request.getPromoCode();
+
+        if (promo != null && !promo.trim().isEmpty()) {
+            String pUpper = promo.trim().toUpperCase();
+            if ("CRAVE50".equals(pUpper)) {
+                // 50% discount up to max $15.00
+                discount = calculatedTotal.multiply(new java.math.BigDecimal("0.50")).setScale(2, java.math.RoundingMode.HALF_UP);
+                if (discount.compareTo(new java.math.BigDecimal("15.00")) > 0) {
+                    discount = new java.math.BigDecimal("15.00");
+                }
+            } else if ("WELCOME20".equals(pUpper)) {
+                // 20% discount
+                discount = calculatedTotal.multiply(new java.math.BigDecimal("0.20")).setScale(2, java.math.RoundingMode.HALF_UP);
+            } else if ("FREEDELIVERY".equals(pUpper)) {
+                // $5 flat off delivery
+                discount = new java.math.BigDecimal("5.00");
+            }
+            if (discount.compareTo(calculatedTotal) >= 0) {
+                discount = calculatedTotal.subtract(new java.math.BigDecimal("1.00"));
+            }
+        }
+
+        BigDecimal finalAmount = calculatedTotal.subtract(discount).setScale(2, java.math.RoundingMode.HALF_UP);
+        BigDecimal cashback = finalAmount.multiply(new java.math.BigDecimal("0.05")).setScale(2, java.math.RoundingMode.HALF_UP);
+
         Order order = new Order();
         order.setOrderNumber(orderNumber);
         order.setUserId(request.getUserId());
@@ -68,7 +97,10 @@ public class OrderOrchestratorService {
         order.setCustomerEmail(request.getCustomerEmail());
         order.setRestaurantId(request.getRestaurantId());
         order.setRestaurantName(validateResp.getRestaurantName());
-        order.setTotalAmount(validateResp.getCalculatedTotal());
+        order.setTotalAmount(finalAmount);
+        order.setDiscountAmount(discount);
+        order.setPromoCode(promo != null ? promo.trim().toUpperCase() : null);
+        order.setCashbackEarned(cashback);
         order.setStatus(OrderStatus.PENDING);
         order.setDeliveryAddress(request.getDeliveryAddress());
 
@@ -191,6 +223,80 @@ public class OrderOrchestratorService {
         return tracking;
     }
 
+    public DroneTelemetryResponse getDroneTelemetry(Long orderId) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new IllegalArgumentException("Order not found: " + orderId));
+
+        DroneTelemetryResponse telemetry = new DroneTelemetryResponse();
+        telemetry.setOrderId(order.getId());
+        telemetry.setOrderNumber(order.getOrderNumber());
+        telemetry.setOrderStatus(order.getStatus());
+        telemetry.setDroneId("DRV-AERO-07");
+        telemetry.setDroneModel("CraveWings Autonomous HexaCopter Mk-IV");
+
+        OrderStatus st = order.getStatus();
+        switch (st) {
+            case PENDING, CONFIRMED -> {
+                telemetry.setCurrentLatitude(12.9716);
+                telemetry.setCurrentLongitude(77.5946);
+                telemetry.setAltitudeMeters(0.0);
+                telemetry.setFlightSpeedKmh(0.0);
+                telemetry.setBatteryPercentage(100);
+                telemetry.setWeatherCondition("CALM & CLEAR (Wind 4 km/h)");
+                telemetry.setEstimatedMinutesRemaining(25);
+            }
+            case PREPARING -> {
+                telemetry.setCurrentLatitude(12.9725);
+                telemetry.setCurrentLongitude(77.5955);
+                telemetry.setAltitudeMeters(15.0);
+                telemetry.setFlightSpeedKmh(8.5);
+                telemetry.setBatteryPercentage(98);
+                telemetry.setWeatherCondition("OPTIMAL (Air Corridor Verified)");
+                telemetry.setEstimatedMinutesRemaining(18);
+            }
+            case OUT_FOR_DELIVERY -> {
+                telemetry.setCurrentLatitude(12.9785);
+                telemetry.setCurrentLongitude(77.6012);
+                telemetry.setAltitudeMeters(68.0);
+                telemetry.setFlightSpeedKmh(44.2);
+                telemetry.setBatteryPercentage(86);
+                telemetry.setWeatherCondition("EXCELLENT (Wind 6 km/h, Visibility 10km)");
+                telemetry.setEstimatedMinutesRemaining(7);
+            }
+            case DELIVERED -> {
+                telemetry.setCurrentLatitude(12.9850);
+                telemetry.setCurrentLongitude(77.6080);
+                telemetry.setAltitudeMeters(0.0);
+                telemetry.setFlightSpeedKmh(0.0);
+                telemetry.setBatteryPercentage(78);
+                telemetry.setWeatherCondition("DELIVERY COMPLETE (Touchdown Confirmed)");
+                telemetry.setEstimatedMinutesRemaining(0);
+            }
+            default -> {
+                telemetry.setCurrentLatitude(12.9716);
+                telemetry.setCurrentLongitude(77.5946);
+                telemetry.setAltitudeMeters(0.0);
+                telemetry.setFlightSpeedKmh(0.0);
+                telemetry.setBatteryPercentage(100);
+                telemetry.setWeatherCondition("STANDBY / CANCELLED");
+                telemetry.setEstimatedMinutesRemaining(-1);
+            }
+        }
+
+        List<DroneTelemetryResponse.DroneWaypoint> waypoints = new ArrayList<>();
+        boolean isPrep = st == OrderStatus.PREPARING || st == OrderStatus.OUT_FOR_DELIVERY || st == OrderStatus.DELIVERED;
+        boolean isOut = st == OrderStatus.OUT_FOR_DELIVERY || st == OrderStatus.DELIVERED;
+        boolean isDel = st == OrderStatus.DELIVERED;
+
+        waypoints.add(new DroneTelemetryResponse.DroneWaypoint("WP-1: Kitchen Launchpad Dock", 12.9716, 77.5946, true, "Payload secured in temperature-regulated cargo bay"));
+        waypoints.add(new DroneTelemetryResponse.DroneWaypoint("WP-2: Urban Skyway Entry (Altitude 65m)", 12.9740, 77.5975, isPrep, "Geo-fence clear, air traffic clearance granted"));
+        waypoints.add(new DroneTelemetryResponse.DroneWaypoint("WP-3: Residential Approach Vector", 12.9810, 77.6040, isOut, "Descent beacon locked onto customer address"));
+        waypoints.add(new DroneTelemetryResponse.DroneWaypoint("WP-4: Customer Porch Landing Zone", 12.9850, 77.6080, isDel, "Autonomous LIDAR obstacle avoidance & package release"));
+
+        telemetry.setFlightWaypoints(waypoints);
+        return telemetry;
+    }
+
     public OrderResponse mapToOrderResponse(Order order) {
         OrderResponse resp = new OrderResponse();
         resp.setId(order.getId());
@@ -201,6 +307,9 @@ public class OrderOrchestratorService {
         resp.setRestaurantId(order.getRestaurantId());
         resp.setRestaurantName(order.getRestaurantName());
         resp.setTotalAmount(order.getTotalAmount());
+        resp.setDiscountAmount(order.getDiscountAmount());
+        resp.setPromoCode(order.getPromoCode());
+        resp.setCashbackEarned(order.getCashbackEarned());
         resp.setStatus(order.getStatus());
         resp.setDeliveryAddress(order.getDeliveryAddress());
         resp.setPaymentTransactionRef(order.getPaymentTransactionRef());

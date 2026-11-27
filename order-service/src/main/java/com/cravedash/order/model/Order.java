@@ -42,6 +42,12 @@ public class Order {
 
     private String failureReason;
 
+    private BigDecimal discountAmount = BigDecimal.ZERO;
+
+    private String promoCode;
+
+    private BigDecimal cashbackEarned = BigDecimal.ZERO;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     private List<OrderItem> items = new ArrayList<>();
 
@@ -50,6 +56,30 @@ public class Order {
     private LocalDateTime updatedAt;
 
     public Order() {
+    }
+
+    public BigDecimal getDiscountAmount() {
+        return discountAmount != null ? discountAmount : BigDecimal.ZERO;
+    }
+
+    public void setDiscountAmount(BigDecimal discountAmount) {
+        this.discountAmount = discountAmount;
+    }
+
+    public String getPromoCode() {
+        return promoCode;
+    }
+
+    public void setPromoCode(String promoCode) {
+        this.promoCode = promoCode;
+    }
+
+    public BigDecimal getCashbackEarned() {
+        return cashbackEarned != null ? cashbackEarned : BigDecimal.ZERO;
+    }
+
+    public void setCashbackEarned(BigDecimal cashbackEarned) {
+        this.cashbackEarned = cashbackEarned;
     }
 
     @PrePersist

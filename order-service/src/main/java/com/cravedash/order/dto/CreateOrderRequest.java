@@ -9,6 +9,7 @@ public class CreateOrderRequest {
     private String customerEmail;
     private String deliveryAddress;
     private String paymentMethod;
+    private String promoCode;
     private List<OrderItemDto> items;
 
     public CreateOrderRequest() {}
@@ -21,6 +22,14 @@ public class CreateOrderRequest {
         this.deliveryAddress = deliveryAddress;
         this.paymentMethod = paymentMethod;
         this.items = items;
+    }
+
+    public String getPromoCode() {
+        return promoCode;
+    }
+
+    public void setPromoCode(String promoCode) {
+        this.promoCode = promoCode;
     }
 
     public Long getRestaurantId() {
