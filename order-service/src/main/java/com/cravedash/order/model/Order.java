@@ -48,6 +48,12 @@ public class Order {
 
     private BigDecimal cashbackEarned = BigDecimal.ZERO;
 
+    private String cancellationReason;
+
+    private BigDecimal cancellationSurcharge = BigDecimal.ZERO;
+
+    private LocalDateTime cancelledAt;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     private List<OrderItem> items = new ArrayList<>();
 
@@ -80,6 +86,30 @@ public class Order {
 
     public void setCashbackEarned(BigDecimal cashbackEarned) {
         this.cashbackEarned = cashbackEarned;
+    }
+
+    public String getCancellationReason() {
+        return cancellationReason;
+    }
+
+    public void setCancellationReason(String cancellationReason) {
+        this.cancellationReason = cancellationReason;
+    }
+
+    public BigDecimal getCancellationSurcharge() {
+        return cancellationSurcharge != null ? cancellationSurcharge : BigDecimal.ZERO;
+    }
+
+    public void setCancellationSurcharge(BigDecimal cancellationSurcharge) {
+        this.cancellationSurcharge = cancellationSurcharge;
+    }
+
+    public LocalDateTime getCancelledAt() {
+        return cancelledAt;
+    }
+
+    public void setCancelledAt(LocalDateTime cancelledAt) {
+        this.cancelledAt = cancelledAt;
     }
 
     @PrePersist

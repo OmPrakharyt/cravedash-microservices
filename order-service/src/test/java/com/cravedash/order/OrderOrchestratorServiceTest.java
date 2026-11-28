@@ -184,4 +184,34 @@ class OrderOrchestratorServiceTest {
         assertEquals(4, telemetry.getFlightWaypoints().size());
         assertTrue(telemetry.getFlightWaypoints().get(0).isReached());
     }
+
+    @Test
+    void testCancelOrderWithReasonAndSurcharge() {
+        Order order = new Order();
+        order.setId(300L);
+        order.setOrderNumber("CRV-CANCEL-1");
+        order.setStatus(OrderStatus.PREPARING);
+        order.setTotalAmount(new BigDecimal("40.00"));
+
+        when(orderRepository.findById(300L)).thenReturn(Optional.of(order));
+        when(orderRepository.save(any(Order.class))).thenAnswer(i -> i.getArgument(0));
+
+        OrderResponse resp = orderOrchestratorService.cancelOrder(300L, "Changed my mind");
+
+        assertEquals(OrderStatus.CANCELLED, resp.getStatus());
+        assertEquals("Changed my mind", resp.getCancellationReason());
+        assertEquals(0, new BigDecimal("10.00").compareTo(resp.getCancellationSurcharge())); // 25% of 40.00
+        assertNotNull(resp.getCancelledAt());
+    }
+
+    @Test
+    void testCancelDeliveredOrderThrowsException() {
+        Order order = new Order();
+        order.setId(301L);
+        order.setStatus(OrderStatus.DELIVERED);
+        when(orderRepository.findById(301L)).thenReturn(Optional.of(order));
+
+        assertThrows(IllegalStateException.class, () ->
+                orderOrchestratorService.cancelOrder(301L, "Too late"));
+    }
 }

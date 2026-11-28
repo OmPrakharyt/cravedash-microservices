@@ -156,6 +156,43 @@ public class OrderOrchestratorService {
         return mapToOrderResponse(orderRepository.save(order));
     }
 
+    @Transactional
+    public OrderResponse cancelOrder(Long orderId, String reason) {
+        if (reason == null || reason.trim().isEmpty()) {
+            throw new IllegalArgumentException("Cancellation reason is required");
+        }
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new IllegalArgumentException("Order not found: " + orderId));
+
+        if (order.getStatus() == OrderStatus.DELIVERED) {
+            throw new IllegalStateException("Cannot cancel an order that has already been DELIVERED");
+        }
+        if (order.getStatus() == OrderStatus.CANCELLED) {
+            throw new IllegalStateException("Order is already CANCELLED");
+        }
+
+        // Dynamic Cancellation Surcharge based on order stage
+        BigDecimal total = order.getTotalAmount() != null ? order.getTotalAmount() : BigDecimal.ZERO;
+        BigDecimal rate;
+        switch (order.getStatus()) {
+            case PREPARING -> rate = new BigDecimal("0.25");         // 25% surcharge once kitchen starts preparing
+            case OUT_FOR_DELIVERY -> rate = new BigDecimal("0.50");  // 50% surcharge once rider is dispatched
+            default -> rate = new BigDecimal("0.10");                // 10% surcharge for PENDING / CONFIRMED
+        }
+        BigDecimal surcharge = total.multiply(rate).setScale(2, java.math.RoundingMode.HALF_UP);
+        if (surcharge.compareTo(new BigDecimal("2.00")) < 0 && total.compareTo(new BigDecimal("2.00")) >= 0) {
+            surcharge = new BigDecimal("2.00");
+        }
+
+        order.setStatus(OrderStatus.CANCELLED);
+        order.setCancellationReason(reason.trim());
+        order.setCancellationSurcharge(surcharge);
+        order.setCancelledAt(LocalDateTime.now());
+        order.setFailureReason("Cancelled by user: " + reason.trim() + " (Surcharge: " + surcharge + ")");
+
+        return mapToOrderResponse(orderRepository.save(order));
+    }
+
     public OrderResponse getOrderById(Long orderId) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Order not found: " + orderId));
@@ -314,6 +351,9 @@ public class OrderOrchestratorService {
         resp.setDeliveryAddress(order.getDeliveryAddress());
         resp.setPaymentTransactionRef(order.getPaymentTransactionRef());
         resp.setFailureReason(order.getFailureReason());
+        resp.setCancellationReason(order.getCancellationReason());
+        resp.setCancellationSurcharge(order.getCancellationSurcharge());
+        resp.setCancelledAt(order.getCancelledAt());
         resp.setCreatedAt(order.getCreatedAt());
 
         if (order.getItems() != null) {

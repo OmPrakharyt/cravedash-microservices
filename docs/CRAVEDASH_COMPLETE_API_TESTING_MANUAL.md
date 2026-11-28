@@ -73,6 +73,7 @@ python -m http.server 3000 --directory frontend
 | **Restaurant Service** | `8081` | Dynamic menus, real-time availability toggle, item validation |
 | **Order Service** | `8082` | Distributed order lifecycle orchestration via OpenFeign clients |
 | **Payment Service** | `8083` | Payment processing, transaction ledger, idempotency checks |
+| **Delivery Time Span Service** | `8085` | Delivery ETA window calculation, peak-hour buffer & SLA tracking |
 
 > **Recommended Testing Base URL**: `http://localhost:8080`
 
@@ -92,6 +93,7 @@ python -m http.server 3000 --directory frontend
 | `menu_items` | `SELECT id, restaurant_id, name, price, is_available FROM menu_items;` |
 | `orders` | `SELECT id, order_number, status, total_amount, payment_transaction_ref FROM orders;` |
 | `payment_transactions` | `SELECT id, order_id, user_id, amount, payment_method, status, transaction_reference FROM payment_transactions;` |
+| `delivery_timespans` | `SELECT id, order_id, order_number, total_estimated_minutes, delivery_window, sla_status FROM delivery_timespans;` |
 
 ### Start PostgreSQL (Admin PowerShell)
 ```powershell
@@ -121,6 +123,7 @@ TRUNCATE TABLE users RESTART IDENTITY CASCADE;
 | **Restaurant** | `http://localhost:8081/actuator/health` | `http://localhost:8080/api/v1/restaurants/health` |
 | **Order** | `http://localhost:8082/actuator/health` | `http://localhost:8080/api/v1/orders/health` |
 | **Payment** | `http://localhost:8083/actuator/health` | `http://localhost:8080/api/v1/payments/health` |
+| **Delivery Time Span** | `http://localhost:8085/actuator/health` | `http://localhost:8080/api/v1/delivery-timespan/health` |
 
 Expected response:
 ```json
@@ -543,6 +546,49 @@ JWT Required: ✅
 
 ---
 
+## 8B. Delivery Time Span Service (Port 8085)
+
+### 8B.1 Calculate & Save Delivery Time Span — `POST http://localhost:8080/api/v1/delivery-timespan/calculate`
+JWT Required: ✅
+
+**Request Body:**
+```json
+{
+  "orderId": 101,
+  "orderNumber": "CRV-101",
+  "distanceKm": 3.2,
+  "prepTimeMinutes": 12,
+  "isPeakHour": false
+}
+```
+
+**Response `201 Created`:**
+```json
+{
+  "id": 1,
+  "orderId": 101,
+  "orderNumber": "CRV-101",
+  "distanceKm": 3.2,
+  "prepTimeMinutes": 12,
+  "transitTimeMinutes": 12,
+  "bufferMinutes": 5,
+  "totalEstimatedMinutes": 29,
+  "deliveryWindow": "20:48 - 20:58",
+  "slaStatus": "ON_TIME"
+}
+```
+
+### 8B.2 Get Time Span by Order ID — `GET http://localhost:8080/api/v1/delivery-timespan/order/101`
+JWT Required: ✅
+
+### 8B.3 Get All Delivery Time Spans — `GET http://localhost:8080/api/v1/delivery-timespan`
+JWT Required: ✅
+
+### 8B.4 Mark Delivered & Evaluate SLA — `PUT http://localhost:8080/api/v1/delivery-timespan/order/101/delivered`
+JWT Required: ✅
+
+---
+
 ## 9. Error Handling Tests
 
 | Request | HTTP Code | Error Body |
@@ -569,6 +615,7 @@ Open in browser: **http://localhost:8761**
 | `RESTAURANT-SERVICE` | `8081` | `UP` |
 | `ORDER-SERVICE` | `8082` | `UP` |
 | `PAYMENT-SERVICE` | `8083` | `UP` |
+| `DELIVERY-TIMESPAN-SERVICE` | `8085` | `UP` |
 
 ---
 

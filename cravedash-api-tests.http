@@ -1,4 +1,4 @@
-﻿### ==========================================================================
+### ==========================================================================
 ###  CraveDash Mobility Services — REST Client Test Suite
 ###  Course  : 24SDCS03A – SOA Programming and Microservices
 ###  Project : PS034 | Team: PS34-S-03-02
@@ -799,3 +799,12 @@ Authorization: Bearer {{token}}
 ### [10.6] Mark Order as Delivered & Evaluate SLA
 PUT {{baseUrl}}/api/v1/delivery-timespan/order/101/delivered
 Authorization: Bearer {{token}}
+
+### [10.7] Cancel Order with Reason & Surcharge
+POST {{baseUrl}}/api/v1/orders/1/cancel
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "reason": "Ordered by mistake, changing restaurant"
+}
