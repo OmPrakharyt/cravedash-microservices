@@ -608,7 +608,8 @@ function buildOrderTrackCard(order) {
         'READY_FOR_PICKUP': 2,
         'PICKED_UP': 3,
         'DELIVERED': 4,
-        'REJECTED': -1
+        'REJECTED': -1,
+        'CANCELLED': -2
     };
 
     const card = document.createElement('div');
@@ -644,15 +645,46 @@ function buildOrderTrackCard(order) {
             </div>
             <span class="order-status-pill status-${order.status}">${order.status.replace(/_/g,' ')}</span>
         </div>
-        ${order.status !== 'REJECTED' ? `<div class="order-track-stepper">${stepHTML}</div>` : `<div style="padding:1rem 1.4rem;color:#FF5252;font-size:0.85rem"><i class="fa-solid fa-xmark"></i> Order was rejected by the restaurant.</div>`}
+        ${order.status !== 'REJECTED' && order.status !== 'CANCELLED' ? `<div class="order-track-stepper">${stepHTML}</div>` : (order.status === 'REJECTED' ? `<div style="padding:1rem 1.4rem;color:#FF5252;font-size:0.85rem"><i class="fa-solid fa-xmark"></i> Order was rejected by the restaurant.</div>` : `<div style="padding:1rem 1.4rem;color:#FF5252;font-size:0.85rem"><i class="fa-solid fa-ban"></i> Order cancelled — Reason: <b>${order.cancellationReason || 'User requested'}</b> | Cancellation Surcharge: <b>₹${order.cancellationSurcharge || '0.00'}</b></div>`)}
         <div class="oac-items-list" style="margin:0 1.4rem 0.8rem">${itemsHTML}</div>
         <div class="order-track-meta">
             <span><i class="fa-solid fa-location-dot"></i> ${order.deliveryAddress}</span>
             <span><i class="fa-solid fa-wallet"></i> ${order.paymentMethod}</span>
             <span><i class="fa-solid fa-tag"></i> ₹${order.totalAmount}</span>
             <span><i class="fa-solid fa-code"></i> ${order.paymentRef}</span>
+            ${!['DELIVERED', 'REJECTED', 'CANCELLED'].includes(order.status) ? `<button class="btn-outline" style="margin-left:auto;border-color:#FF5252;color:#FF5252;padding:4px 12px;font-size:0.8rem" onclick="cancelCustomerOrder('${order.id || order.orderNumber}')"><i class="fa-solid fa-ban"></i> Cancel Order</button>` : ''}
         </div>`;
     return card;
+}
+
+function cancelCustomerOrder(orderIdentifier) {
+    const orders = getOrders();
+    const order = orders.find(o => String(o.id) === String(orderIdentifier) || o.orderNumber === orderIdentifier);
+    if (!order) return;
+
+    const rate = order.status === 'PICKED_UP' ? 0.50 : (['PREPARING', 'READY_FOR_PICKUP'].includes(order.status) ? 0.25 : 0.10);
+    const surcharge = Math.max(2, +(Number(order.totalAmount || 0) * rate).toFixed(2));
+    const reason = prompt(`Cancel Order #${order.orderNumber}?\nNote: A ${Math.round(rate * 100)}% cancellation surcharge (₹${surcharge}) applies at stage "${order.status.replace(/_/g, ' ')}".\n\nPlease enter your cancellation reason:`);
+    if (!reason || !reason.trim()) {
+        showToast('Cancellation aborted — reason is required.', 'error');
+        return;
+    }
+
+    order.status = 'CANCELLED';
+    order.cancellationReason = reason.trim();
+    order.cancellationSurcharge = surcharge;
+    saveOrders(orders);
+
+    if (typeof fetch === 'function' && order.id && currentUser?.token) {
+        fetch(`${API_BASE}/api/v1/orders/${order.id}/cancel`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${currentUser.token}` },
+            body: JSON.stringify({ reason: reason.trim() })
+        }).catch(() => {});
+    }
+
+    showToast(`Order #${order.orderNumber} cancelled (Surcharge: ₹${surcharge})`, 'success');
+    renderMyOrders();
 }
 
 /* ══════════════════════════════════════════════════════════════
