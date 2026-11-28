@@ -657,21 +657,55 @@ function buildOrderTrackCard(order) {
     return card;
 }
 
+let pendingCancelOrderId = null;
+
 function cancelCustomerOrder(orderIdentifier) {
     const orders = getOrders();
     const order = orders.find(o => String(o.id) === String(orderIdentifier) || o.orderNumber === orderIdentifier);
     if (!order) return;
 
+    pendingCancelOrderId = orderIdentifier;
     const rate = order.status === 'PICKED_UP' ? 0.50 : (['PREPARING', 'READY_FOR_PICKUP'].includes(order.status) ? 0.25 : 0.10);
-    const surcharge = Math.max(2, +(Number(order.totalAmount || 0) * rate).toFixed(2));
-    const reason = prompt(`Cancel Order #${order.orderNumber}?\nNote: A ${Math.round(rate * 100)}% cancellation surcharge (₹${surcharge}) applies at stage "${order.status.replace(/_/g, ' ')}".\n\nPlease enter your cancellation reason:`);
-    if (!reason || !reason.trim()) {
-        showToast('Cancellation aborted — reason is required.', 'error');
+    const total = Number(order.totalAmount || 0);
+    const surcharge = Math.max(2, +(total * rate).toFixed(2));
+    const refund = Math.max(0, +(total - surcharge).toFixed(2));
+
+    document.getElementById('cancel-modal-order-num').textContent = `#${order.orderNumber}`;
+    document.getElementById('cancel-surcharge-info').innerHTML =
+        `Stage: <b>${order.status.replace(/_/g, ' ')}</b> (${Math.round(rate * 100)}% fee)<br>` +
+        `Order Total: <b>₹${total}</b> | Surcharge: <b>₹${surcharge}</b> | Refund: <b>₹${refund}</b>`;
+    document.getElementById('cancel-reason-input').value = '';
+    const modal = document.getElementById('cancel-order-modal');
+    modal.classList.remove('hidden');
+    modal.style.display = 'flex';
+}
+
+function closeCancelModal() {
+    const modal = document.getElementById('cancel-order-modal');
+    if (modal) {
+        modal.classList.add('hidden');
+        modal.style.display = 'none';
+    }
+    pendingCancelOrderId = null;
+}
+
+function confirmCancelOrder() {
+    if (!pendingCancelOrderId) return;
+    const reason = (document.getElementById('cancel-reason-input').value || '').trim();
+    if (!reason) {
+        showToast('Please select or enter a cancellation reason.', 'error');
         return;
     }
 
+    const orders = getOrders();
+    const order = orders.find(o => String(o.id) === String(pendingCancelOrderId) || o.orderNumber === pendingCancelOrderId);
+    if (!order) return;
+
+    const rate = order.status === 'PICKED_UP' ? 0.50 : (['PREPARING', 'READY_FOR_PICKUP'].includes(order.status) ? 0.25 : 0.10);
+    const surcharge = Math.max(2, +(Number(order.totalAmount || 0) * rate).toFixed(2));
+
     order.status = 'CANCELLED';
-    order.cancellationReason = reason.trim();
+    order.cancellationReason = reason;
     order.cancellationSurcharge = surcharge;
     saveOrders(orders);
 
@@ -679,10 +713,11 @@ function cancelCustomerOrder(orderIdentifier) {
         fetch(`${API_BASE}/api/v1/orders/${order.id}/cancel`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${currentUser.token}` },
-            body: JSON.stringify({ reason: reason.trim() })
+            body: JSON.stringify({ reason })
         }).catch(() => {});
     }
 
+    closeCancelModal();
     showToast(`Order #${order.orderNumber} cancelled (Surcharge: ₹${surcharge})`, 'success');
     renderMyOrders();
 }
