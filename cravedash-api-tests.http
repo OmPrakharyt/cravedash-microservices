@@ -743,3 +743,59 @@ Accept: application/json
 ### ==========================================================================
 ### END OF TEST SUITE
 ### ==========================================================================
+
+
+### ==========================================================================
+### STEP 10 — DELIVERY TIME SPAN SERVICE (Port 8085 via Gateway :8080)
+### ==========================================================================
+
+### [10.1] Health Check — Delivery Time Span Service
+GET {{baseUrl}}/api/v1/delivery-timespan/health
+
+###
+
+### [10.2] Calculate & Save Delivery Time Span (Express / Normal)
+POST {{baseUrl}}/api/v1/delivery-timespan/calculate
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "orderId": 101,
+  "orderNumber": "CRV-101",
+  "distanceKm": 3.2,
+  "prepTimeMinutes": 12,
+  "isPeakHour": false
+}
+
+###
+
+### [10.3] Calculate & Save Delivery Time Span (Peak Hour)
+POST {{baseUrl}}/api/v1/delivery-timespan/calculate
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "orderId": 102,
+  "orderNumber": "CRV-102",
+  "distanceKm": 6.5,
+  "prepTimeMinutes": 15,
+  "isPeakHour": true
+}
+
+###
+
+### [10.4] Get Delivery Time Span by Order ID
+GET {{baseUrl}}/api/v1/delivery-timespan/order/101
+Authorization: Bearer {{token}}
+
+###
+
+### [10.5] Get All Delivery Time Spans
+GET {{baseUrl}}/api/v1/delivery-timespan
+Authorization: Bearer {{token}}
+
+###
+
+### [10.6] Mark Order as Delivered & Evaluate SLA
+PUT {{baseUrl}}/api/v1/delivery-timespan/order/101/delivered
+Authorization: Bearer {{token}}

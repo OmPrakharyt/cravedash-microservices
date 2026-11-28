@@ -25,6 +25,7 @@
         <module>restaurant-service</module>
         <module>payment-service</module>
         <module>order-service</module>
+        <module>delivery-timespan-service</module>
     </modules>
 
     <properties>

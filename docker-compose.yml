@@ -139,6 +139,30 @@ services:
       - cravedash-network
 
   # -------------------------------------------------------------
+  # Delivery Time Span Microservice
+  # -------------------------------------------------------------
+  delivery-timespan-service:
+    build:
+      context: ./delivery-timespan-service
+      dockerfile: Dockerfile
+    container_name: cravedash-delivery-timespan-service
+    restart: on-failure
+    ports:
+      - "8085:8085"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/cravedash
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: root
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    networks:
+      - cravedash-network
+
+  # -------------------------------------------------------------
   # Spring Cloud API Gateway
   # -------------------------------------------------------------
   api-gateway:
