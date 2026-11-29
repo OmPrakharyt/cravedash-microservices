@@ -37,6 +37,12 @@ public class OrderOrchestratorService {
         if (request.getItems() == null || request.getItems().isEmpty()) {
             throw new IllegalArgumentException("Cannot place order with empty cart");
         }
+        int totalQty = request.getItems().stream()
+                .mapToInt(i -> i.getQuantity() != null ? i.getQuantity() : 0)
+                .sum();
+        if (totalQty > 3) {
+            throw new IllegalArgumentException("Maximum 3 items allowed per order");
+        }
 
         // 1. Inter-service call: Restaurant Service item & inventory validation
         ValidateItemsRequest validateReq = new ValidateItemsRequest();

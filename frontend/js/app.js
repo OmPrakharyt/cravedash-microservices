@@ -406,6 +406,11 @@ function addToCart(restaurant, item) {
         if (!confirm(`Clear cart from "${state.cart.restaurantName}" and add from "${restaurant.name}"?`)) return;
         state.cart.items = [];
     }
+    const currentTotal = state.cart.items.reduce((a, i) => a + i.quantity, 0);
+    if (currentTotal >= 3) {
+        showToast('Maximum 3 items allowed per order!', 'error');
+        return;
+    }
     state.cart.restaurantId   = restaurant.id;
     state.cart.restaurantName = restaurant.name;
 
@@ -414,13 +419,20 @@ function addToCart(restaurant, item) {
     else { state.cart.items.push({ menuItemId: item.id, name: item.name, price: item.price, quantity: 1 }); }
 
     renderCart();
-    showToast(`"${item.name}" added to cart`, 'success');
+    showToast(`"${item.name}" added to cart (${currentTotal + 1}/3)`, 'success');
     document.getElementById('cart-drawer').classList.add('open');
 }
 
 function updateCartItemQuantity(itemId, delta) {
     const item = state.cart.items.find(i => i.menuItemId === itemId);
     if (!item) return;
+    if (delta > 0) {
+        const currentTotal = state.cart.items.reduce((a, i) => a + i.quantity, 0);
+        if (currentTotal >= 3) {
+            showToast('Maximum 3 items allowed per order!', 'error');
+            return;
+        }
+    }
     item.quantity += delta;
     if (item.quantity <= 0) state.cart.items = state.cart.items.filter(i => i.menuItemId !== itemId);
     if (!state.cart.items.length) { state.cart.restaurantId = null; state.cart.restaurantName = ''; }
